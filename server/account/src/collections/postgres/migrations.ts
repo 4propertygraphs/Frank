@@ -65,33 +65,33 @@ function getV1Migration (ns: string): [string, string] {
     /* ======= P E R S O N ======= */
     CREATE TABLE IF NOT EXISTS ${ns}.person (
         uuid UUID NOT NULL DEFAULT gen_random_uuid(),
-        first_name STRING NOT NULL,
-        last_name STRING NOT NULL,
-        country STRING,
-        city STRING,
+        first_name TEXT NOT NULL,
+        last_name TEXT NOT NULL,
+        country TEXT,
+        city TEXT,
         CONSTRAINT person_pk PRIMARY KEY (uuid)
     );
 
     /* ======= A C C O U N T ======= */
     CREATE TABLE IF NOT EXISTS ${ns}.account (
         uuid UUID NOT NULL,
-        timezone STRING,
-        locale STRING,
+        timezone TEXT,
+        locale TEXT,
         CONSTRAINT account_pk PRIMARY KEY (uuid),
         CONSTRAINT account_person_fk FOREIGN KEY (uuid) REFERENCES ${ns}.person(uuid)
     );
 
     CREATE TABLE IF NOT EXISTS ${ns}.account_passwords (
         account_uuid UUID NOT NULL,
-        hash BYTES NOT NULL,
-        salt BYTES NOT NULL,
+        hash BYTEA NOT NULL,
+        salt BYTEA NOT NULL,
         CONSTRAINT account_auth_pk PRIMARY KEY (account_uuid),
         CONSTRAINT account_passwords_account_fk FOREIGN KEY (account_uuid) REFERENCES ${ns}.account(uuid)
     );
 
     CREATE TABLE IF NOT EXISTS ${ns}.account_events (
         account_uuid UUID NOT NULL,
-        event_type STRING NOT NULL,
+        event_type TEXT NOT NULL,
         time BIGINT NOT NULL DEFAULT current_epoch_ms(),
         data JSONB,
         CONSTRAINT account_events_pk PRIMARY KEY (account_uuid, event_type, time),
@@ -101,26 +101,27 @@ function getV1Migration (ns: string): [string, string] {
     /* ======= S O C I A L   I D S ======= */
     CREATE TABLE IF NOT EXISTS ${ns}.social_id (
         type ${ns}.social_id_type NOT NULL,
-        value STRING NOT NULL,
-        key STRING AS (CONCAT(type::STRING, ':', value)) STORED,
+        value TEXT NOT NULL,
+        key TEXT GENERATED ALWAYS AS (CONCAT(type::TEXT, ':', value)) STORED,
         person_uuid UUID NOT NULL,
         created_on BIGINT NOT NULL DEFAULT current_epoch_ms(),
         verified_on BIGINT,
         CONSTRAINT social_id_pk PRIMARY KEY (type, value),
         CONSTRAINT social_id_key_unique UNIQUE (key),
-        INDEX social_id_account_idx (person_uuid),
         CONSTRAINT social_id_person_fk FOREIGN KEY (person_uuid) REFERENCES ${ns}.person(uuid)
     );
+    
+    CREATE INDEX IF NOT EXISTS social_id_account_idx ON ${ns}.social_id (person_uuid);
 
     /* ======= W O R K S P A C E ======= */
     CREATE TABLE IF NOT EXISTS ${ns}.workspace (
         uuid UUID NOT NULL DEFAULT gen_random_uuid(),
-        name STRING NOT NULL,
-        url STRING NOT NULL,
-        data_id STRING,
-        branding STRING,
+        name TEXT NOT NULL,
+        url TEXT NOT NULL,
+        data_id TEXT,
+        branding TEXT,
         location ${ns}.location,
-        region STRING,
+        region TEXT,
         created_by UUID, -- account uuid
         created_on BIGINT NOT NULL DEFAULT current_epoch_ms(),
         billing_account UUID,
@@ -132,7 +133,7 @@ function getV1Migration (ns: string): [string, string] {
 
     CREATE TABLE IF NOT EXISTS ${ns}.workspace_status (
         workspace_uuid UUID NOT NULL,
-        mode STRING,
+        mode TEXT,
         processing_progress INT2 DEFAULT 0,
         version_major INT2 NOT NULL DEFAULT 0,
         version_minor INT2 NOT NULL DEFAULT 0,
@@ -141,7 +142,7 @@ function getV1Migration (ns: string): [string, string] {
         last_visit BIGINT,
         is_disabled BOOL DEFAULT FALSE,
         processing_attempts INT2 DEFAULT 0,
-        processing_message STRING,
+        processing_message TEXT,
         backup_info JSONB,
         CONSTRAINT workspace_status_pk PRIMARY KEY (workspace_uuid),
         CONSTRAINT workspace_status_workspace_fk FOREIGN KEY (workspace_uuid) REFERENCES ${ns}.workspace(uuid)
@@ -162,8 +163,8 @@ function getV1Migration (ns: string): [string, string] {
 
     /* ======= O T P ======= */
     CREATE TABLE IF NOT EXISTS ${ns}.otp (
-        social_id STRING NOT NULL,
-        code STRING NOT NULL,
+        social_id TEXT NOT NULL,
+        code TEXT NOT NULL,
         expires_on BIGINT NOT NULL,
         created_on BIGINT NOT NULL DEFAULT current_epoch_ms(),
         CONSTRAINT otp_pk PRIMARY KEY (social_id, code),
@@ -172,18 +173,18 @@ function getV1Migration (ns: string): [string, string] {
 
     /* ======= I N V I T E ======= */
     CREATE TABLE IF NOT EXISTS ${ns}.invite (
-        id INT8 NOT NULL DEFAULT unique_rowid(),
+        id BIGSERIAL PRIMARY KEY,
         workspace_uuid UUID NOT NULL,
         expires_on BIGINT NOT NULL,
-        email_pattern STRING,
+        email_pattern TEXT,
         remaining_uses INT2,
         role ${ns}.workspace_role NOT NULL DEFAULT 'USER',
-        migrated_from STRING,
-        CONSTRAINT invite_pk PRIMARY KEY (id),
-        INDEX workspace_invite_idx (workspace_uuid),
-        INDEX migrated_from_idx (migrated_from),
+        migrated_from TEXT,
         CONSTRAINT invite_workspace_fk FOREIGN KEY (workspace_uuid) REFERENCES ${ns}.workspace(uuid)
     );
+    
+    CREATE INDEX IF NOT EXISTS workspace_invite_idx ON ${ns}.invite (workspace_uuid);
+    CREATE INDEX IF NOT EXISTS migrated_from_idx ON ${ns}.invite (migrated_from);
 `
   ]
 }
@@ -194,7 +195,7 @@ function getV2Migration1 (ns: string): [string, string] {
     `
     -- Add _id column to social_id table
     ALTER TABLE ${ns}.social_id
-    ADD COLUMN IF NOT EXISTS _id INT8 NOT NULL DEFAULT unique_rowid();
+    ADD COLUMN IF NOT EXISTS _id BIGSERIAL;
     `
   ]
 }
@@ -232,7 +233,7 @@ function getV2Migration3 (ns: string): [string, string] {
     -- Create new OTP table with correct column type
     CREATE TABLE ${ns}.otp (
         social_id INT8 NOT NULL,
-        code STRING NOT NULL,
+        code TEXT NOT NULL,
         expires_on BIGINT NOT NULL,
         created_on BIGINT NOT NULL DEFAULT current_epoch_ms(),
         CONSTRAINT otp_new_pk PRIMARY KEY (social_id, code),
@@ -247,7 +248,7 @@ function getV3Migration (ns: string): [string, string] {
     'account_db_v3_add_invite_auto_join_final',
     `
     ALTER TABLE ${ns}.invite
-    ADD COLUMN IF NOT EXISTS email STRING,
+    ADD COLUMN IF NOT EXISTS email TEXT,
     ADD COLUMN IF NOT EXISTS auto_join BOOL DEFAULT FALSE;
 
     ALTER TABLE ${ns}.account
@@ -262,15 +263,15 @@ function getV4Migration (ns: string): [string, string] {
     `
     CREATE TABLE IF NOT EXISTS ${ns}.mailbox (
         account_uuid UUID NOT NULL,
-        mailbox STRING NOT NULL,
+        mailbox TEXT NOT NULL,
         CONSTRAINT mailbox_pk PRIMARY KEY (mailbox),
         CONSTRAINT mailbox_account_fk FOREIGN KEY (account_uuid) REFERENCES ${ns}.account(uuid)
     );
 
     CREATE TABLE IF NOT EXISTS ${ns}.mailbox_secrets (
-        mailbox STRING NOT NULL,
-        app STRING,
-        secret STRING NOT NULL,
+        mailbox TEXT NOT NULL,
+        app TEXT,
+        secret TEXT NOT NULL,
         CONSTRAINT mailbox_secret_mailbox_fk FOREIGN KEY (mailbox) REFERENCES ${ns}.mailbox(mailbox)
     );
       `
@@ -303,7 +304,7 @@ function getV6Migration (ns: string): [string, string] {
     `
     CREATE TABLE IF NOT EXISTS ${ns}.integrations (
         social_id INT8 NOT NULL,
-        kind STRING NOT NULL,
+        kind TEXT NOT NULL,
         workspace_uuid UUID,
         _def_ws_uuid UUID NOT NULL GENERATED ALWAYS AS (COALESCE(workspace_uuid, '00000000-0000-0000-0000-000000000000')) STORED NOT VISIBLE,
         data JSONB,
@@ -315,11 +316,11 @@ function getV6Migration (ns: string): [string, string] {
 
     CREATE TABLE IF NOT EXISTS ${ns}.integration_secrets (
         social_id INT8 NOT NULL,
-        kind STRING NOT NULL,
+        kind TEXT NOT NULL,
         workspace_uuid UUID,
         _def_ws_uuid UUID NOT NULL GENERATED ALWAYS AS (COALESCE(workspace_uuid, '00000000-0000-0000-0000-000000000000')) STORED NOT VISIBLE,
-        key STRING,
-        secret STRING NOT NULL,
+        key TEXT,
+        secret TEXT NOT NULL,
         CONSTRAINT integration_secrets_pk PRIMARY KEY (social_id, kind, _def_ws_uuid, key)
     );
     `
@@ -440,7 +441,7 @@ function getV15Migration (ns: string): [string, string] {
     'account_db_v15_add_target_region_to_workspace_status',
     `
     ALTER TABLE ${ns}.workspace_status
-    ADD COLUMN IF NOT EXISTS target_region STRING;
+    ADD COLUMN IF NOT EXISTS target_region TEXT;
     `
   ]
 }
@@ -461,10 +462,10 @@ function getV17Migration (ns: string): [string, string] {
     /* ======= U S E R   P R O F I L E ======= */
     CREATE TABLE IF NOT EXISTS ${ns}.user_profile (
         person_uuid UUID NOT NULL,
-        bio STRING,
-        city STRING,
-        country STRING,
-        website STRING,
+        bio TEXT,
+        city TEXT,
+        country TEXT,
+        website TEXT,
         social_links JSONB,
         is_public BOOL NOT NULL DEFAULT FALSE,
         CONSTRAINT user_profile_pk PRIMARY KEY (person_uuid),
@@ -516,19 +517,19 @@ function getV19Migration (ns: string): [string, string] {
     );
     
     CREATE TABLE IF NOT EXISTS ${ns}.subscription (
-        id STRING NOT NULL DEFAULT gen_random_uuid()::STRING,
+        id TEXT NOT NULL DEFAULT gen_random_uuid()::TEXT,
         workspace_uuid UUID NOT NULL,
         account_uuid UUID NOT NULL, -- Account that paid for the subscription
         
         -- Provider details
-        provider STRING NOT NULL, -- Payment provider identifier (e.g. 'polar', 'stripe', 'manual')
-        provider_subscription_id STRING NOT NULL, -- External subscription ID from the provider
-        provider_checkout_id STRING, -- External checkout/session ID that created this subscription
+        provider TEXT NOT NULL, -- Payment provider identifier (e.g. 'polar', 'stripe', 'manual')
+        provider_subscription_id TEXT NOT NULL, -- External subscription ID from the provider
+        provider_checkout_id TEXT, -- External checkout/session ID that created this subscription
         
         -- Subscription classification
-        type STRING NOT NULL DEFAULT 'tier', -- tier, support, etc.
+        type TEXT NOT NULL DEFAULT 'tier', -- tier, support, etc.
         status ${ns}.subscription_status NOT NULL DEFAULT 'active',
-        plan STRING NOT NULL, -- Plan identifier (e.g. 'rare', 'epic', 'legendary', 'custom')
+        plan TEXT NOT NULL, -- Plan identifier (e.g. 'rare', 'epic', 'legendary', 'custom')
         
         -- Amount paid (in cents, e.g. 9999 = $99.99)
         -- Used primarily for pay-what-you-want/donation subscriptions to track actual payment
@@ -601,3 +602,6 @@ function getV23Migration (ns: string): [string, string] {
     `
   ]
 }
+
+
+

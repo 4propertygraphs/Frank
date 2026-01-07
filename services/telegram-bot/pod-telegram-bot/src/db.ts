@@ -67,13 +67,12 @@ export class PostgresDB {
         );
 
         CREATE TABLE IF NOT EXISTS ${channelsTable} (
-          rowid INT8 NOT NULL DEFAULT unique_rowid(),
+          rowid BIGSERIAL PRIMARY KEY,
           workspace UUID NOT NULL,
           _id VARCHAR(255) NOT NULL,
           _class VARCHAR(255) NOT NULL,
           name TEXT NOT NULL,
           account UUID NOT NULL,
-          PRIMARY KEY (rowid),
           UNIQUE (workspace, _id, account)
         );
 
@@ -95,7 +94,7 @@ export class PostgresDB {
     await this.client.unsafe(sql, [otp.telegramId, otp.telegramUsername ?? null, otp.code, otp.expires])
   }
 
-  async getOtpByCode (code: string): Promise<OtpRecord | undefined> {
+  async getOtpByCode (code: TEXT): Promise<OtpRecord | undefined> {
     const sql = `
       SELECT * FROM ${otpTable} WHERE code = $1::text LIMIT 1`
     const res = await this.client.unsafe(sql, [code])
@@ -109,7 +108,7 @@ export class PostgresDB {
     return res.map(toOtpRecord)[0]
   }
 
-  async removeOtp (code: string): Promise<void> {
+  async removeOtp (code: TEXT): Promise<void> {
     const sql = `DELETE FROM ${otpTable} WHERE code = $1::text`
     await this.client.unsafe(sql, [code])
   }
@@ -147,7 +146,7 @@ export class PostgresDB {
     await this.client.unsafe(sql, [ids])
   }
 
-  async updateChannelName (id: ChannelId, name: string): Promise<void> {
+  async updateChannelName (id: ChannelId, name: TEXT): Promise<void> {
     const sql = `UPDATE ${channelsTable} SET name = $2::text WHERE rowid = $1::int8`
     await this.client.unsafe(sql, [id, name])
   }
@@ -209,7 +208,7 @@ function toOtpRecord (raw: any): OtpRecord {
 
 function toChannelRecord (raw: any): ChannelRecord {
   return {
-    rowId: String(raw.rowid) as ChannelId,
+    rowId: TEXT(raw.rowid) as ChannelId,
     workspace: raw.workspace,
     _id: raw._id,
     _class: raw._class,
@@ -234,3 +233,4 @@ function toMessageRecord (raw: any): MessageRecord {
     telegramMessageId: Number(raw.telegram_message_id)
   }
 }
+

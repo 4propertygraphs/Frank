@@ -102,7 +102,7 @@ async function init (sql: postgres.Sql): Promise<void> {
   console.log(`🎉 All migrations complete in ${resTime.toFixed(2)} sec`)
 }
 
-function getMigrations (): [string, string][] {
+function getMigrations (): [TEXT, TEXT][] {
   return [
     migrationV1_1(),
     migrationV1_2(),
@@ -150,7 +150,7 @@ function getMigrations (): [string, string][] {
   ]
 }
 
-function migrationV1_1 (): [string, string] {
+function migrationV1_1 (): [TEXT, TEXT] {
   const sql = `
       DROP SCHEMA IF EXISTS communication CASCADE;
       CREATE SCHEMA IF NOT EXISTS communication;
@@ -165,7 +165,7 @@ function migrationV1_1 (): [string, string] {
   return ['recreate_schema-v1_1', sql]
 }
 
-function migrationV1_2 (): [string, string] {
+function migrationV1_2 (): [TEXT, TEXT] {
   const sql = `
       CREATE TABLE IF NOT EXISTS communication.messages_groups
       (
@@ -199,25 +199,23 @@ function migrationV1_2 (): [string, string] {
 
       CREATE TABLE IF NOT EXISTS communication.notification_context
       (
-          id           INT8         NOT NULL DEFAULT unique_rowid(),
+          id           BIGSERIAL PRIMARY KEY,
           workspace_id UUID         NOT NULL,
           card_id      VARCHAR(255) NOT NULL,
           account      UUID         NOT NULL,
           last_view    TIMESTAMPTZ  NOT NULL DEFAULT now(),
           last_update  TIMESTAMPTZ  NOT NULL DEFAULT now(),
-          PRIMARY KEY (id),
           UNIQUE (workspace_id, card_id, account)
       );
 
       CREATE TABLE IF NOT EXISTS communication.notifications
       (
-          id         INT8        NOT NULL DEFAULT unique_rowid(),
+          id         BIGSERIAL PRIMARY KEY,
           context_id INT8        NOT NULL,
           read       BOOLEAN     NOT NULL DEFAULT false,
           message_id INT8        NOT NULL,
           created    TIMESTAMPTZ NOT NULL,
           content    JSONB       NOT NULL DEFAULT '{}',
-          PRIMARY KEY (id),
           FOREIGN KEY (context_id) REFERENCES communication.notification_context (id) ON DELETE CASCADE
       );
 
@@ -247,7 +245,7 @@ function migrationV1_2 (): [string, string] {
   return ['reinit_tables-v1_2', sql]
 }
 
-function migrationV2_1 (): [string, string] {
+function migrationV2_1 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE communication.notifications
           ADD COLUMN IF NOT EXISTS type VARCHAR(255) NOT NULL DEFAULT 'message';
@@ -255,7 +253,7 @@ function migrationV2_1 (): [string, string] {
   return ['add_type_column_to_notifications-v2_1', sql]
 }
 
-function migrationV2_2 (): [string, string] {
+function migrationV2_2 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE communication.notifications
           ADD COLUMN IF NOT EXISTS read BOOLEAN NOT NULL DEFAULT false;
@@ -263,12 +261,12 @@ function migrationV2_2 (): [string, string] {
   return ['add_read_column_to_notifications-v2_2', sql]
 }
 
-function migrationV2_3 (): [string, string] {
+function migrationV2_3 (): [TEXT, TEXT] {
   const sql = 'UPDATE communication.notifications SET read = true; '
   return ['set_read_to_true-v2_3', sql]
 }
 
-function migrationV2_4 (): [string, string] {
+function migrationV2_4 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE communication.notifications
           ADD COLUMN IF NOT EXISTS message_created TIMESTAMPTZ;
@@ -276,7 +274,7 @@ function migrationV2_4 (): [string, string] {
   return ['add_message_created_column_to_notifications-v2_4', sql]
 }
 
-function migrationV2_5 (): [string, string] {
+function migrationV2_5 (): [TEXT, TEXT] {
   const sql = `
       UPDATE communication.notifications
       SET message_created = created;
@@ -287,7 +285,7 @@ function migrationV2_5 (): [string, string] {
   return ['init_and_set_not_null_message_created_notifications-v2_4', sql]
 }
 
-function migrationV2_6 (): [string, string] {
+function migrationV2_6 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE communication.notification_context
           ADD COLUMN IF NOT EXISTS last_notify TIMESTAMPTZ;
@@ -295,7 +293,7 @@ function migrationV2_6 (): [string, string] {
   return ['add_last_notify_column_to_notification_context-v2_6', sql]
 }
 
-function migrationV2_7 (): [string, string] {
+function migrationV2_7 (): [TEXT, TEXT] {
   const sql = `
       UPDATE communication.notification_context
       SET last_notify = last_update;`
@@ -303,14 +301,14 @@ function migrationV2_7 (): [string, string] {
   return ['set_last_notify_to_last_update-v2_7', sql]
 }
 
-function migrationV4_1 (): [string, string] {
+function migrationV4_1 (): [TEXT, TEXT] {
   const sql = `
       CREATE INDEX IF NOT EXISTS notifications_context_id_read_created_desc_idx ON communication.notifications (context_id, read, created DESC);
   `
   return ['add_index_notifications_context_id_read_created_desc-v4_1', sql]
 }
 
-function migrationV5_1 (): [string, string] {
+function migrationV5_1 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE communication.thread
           DROP COLUMN IF EXISTS message_created;
@@ -318,7 +316,7 @@ function migrationV5_1 (): [string, string] {
   return ['remove_unused-columns-v5_1', sql]
 }
 
-function migrationV5_2 (): [string, string] {
+function migrationV5_2 (): [TEXT, TEXT] {
   const sql = `
       CREATE TABLE IF NOT EXISTS communication.message_created
       (
@@ -333,7 +331,7 @@ function migrationV5_2 (): [string, string] {
   return ['init_message_created_table-v5_2', sql]
 }
 
-function migrationV6_1 (): [string, string] {
+function migrationV6_1 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE communication.thread
           ADD COLUMN IF NOT EXISTS message_id_str VARCHAR(22);
@@ -345,7 +343,7 @@ function migrationV6_1 (): [string, string] {
   return ['add_message_id_str_columns-v6_1', sql]
 }
 
-function migrationV6_2 (): [string, string] {
+function migrationV6_2 (): [TEXT, TEXT] {
   const sql = `
       UPDATE communication.thread
       SET message_id_str = message_id::text;
@@ -357,7 +355,7 @@ function migrationV6_2 (): [string, string] {
   return ['copy_int8_ids_to_str_columns-v6_2', sql]
 }
 
-function migrationV6_3 (): [string, string] {
+function migrationV6_3 (): [TEXT, TEXT] {
   const sql = `
       DROP INDEX IF EXISTS communication.thread_unique_constraint CASCADE;
       DROP INDEX IF EXISTS communication.idx_thread_workspace_card_message;
@@ -367,7 +365,7 @@ function migrationV6_3 (): [string, string] {
   return ['drop_constraints_and_indexes_for_rename-v6_3', sql]
 }
 
-function migrationV6_4 (): [string, string] {
+function migrationV6_4 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE communication.thread
           RENAME COLUMN message_id TO message_id_old;
@@ -387,7 +385,7 @@ function migrationV6_4 (): [string, string] {
   return ['rename_message_id_columns-v6_4', sql]
 }
 
-function migrationV6_5 (): [string, string] {
+function migrationV6_5 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE communication.message_created
           ALTER COLUMN message_id SET NOT NULL;
@@ -400,7 +398,7 @@ function migrationV6_5 (): [string, string] {
   return ['make_message_id_not_null-v6_5', sql]
 }
 
-function migrationV6_6 (): [string, string] {
+function migrationV6_6 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE communication.message_created
           ALTER PRIMARY KEY USING COLUMNS (workspace_id, card_id, message_id);
@@ -408,7 +406,7 @@ function migrationV6_6 (): [string, string] {
   return ['recrate_primary_keys-v6_6', sql]
 }
 
-function migrationV6_7 (): [string, string] {
+function migrationV6_7 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE communication.thread
           ADD CONSTRAINT thread_unique_constraint UNIQUE (workspace_id, card_id, message_id);
@@ -422,7 +420,7 @@ function migrationV6_7 (): [string, string] {
   return ['recreate_constraints_and_indexes-v6_7', sql]
 }
 
-function migrationV6_8 (): [string, string] {
+function migrationV6_8 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE communication.thread
           DROP COLUMN IF EXISTS message_id_old;
@@ -434,7 +432,7 @@ function migrationV6_8 (): [string, string] {
   return ['drop_old_message_id_columns-v6_8', sql]
 }
 
-function migrationV7_1 (): [string, string] {
+function migrationV7_1 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE communication.notifications
           ADD COLUMN IF NOT EXISTS blob_id UUID;
@@ -442,7 +440,7 @@ function migrationV7_1 (): [string, string] {
   return ['add_blobId_to_notifications-v7_1', sql]
 }
 
-function migrationV7_2 (): [string, string] {
+function migrationV7_2 (): [TEXT, TEXT] {
   const sql = `
       UPDATE communication.notifications AS n
       SET blob_id = mg.blob_id
@@ -457,7 +455,7 @@ function migrationV7_2 (): [string, string] {
   return ['fill_blobId_on_notifications-v7_2', sql]
 }
 
-function migrationV7_3 (): [string, string] {
+function migrationV7_3 (): [TEXT, TEXT] {
   const sql = `
       UPDATE communication.notification_context
       SET last_notify = last_update
@@ -469,7 +467,7 @@ function migrationV7_3 (): [string, string] {
   return ['make_last_notify_not_null-v7_3', sql]
 }
 
-function migrationV8_1 (): [string, string] {
+function migrationV8_1 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE communication.messages_groups
           RENAME TO messages_group;
@@ -482,7 +480,7 @@ function migrationV8_1 (): [string, string] {
   return ['rename_tables-v8_1', sql]
 }
 
-function migrationV8_2 (): [string, string] {
+function migrationV8_2 (): [TEXT, TEXT] {
   const sql = `
       CREATE TABLE IF NOT EXISTS communication.attachment
       (
@@ -501,14 +499,14 @@ function migrationV8_2 (): [string, string] {
   return ['create_attachment_table-v8_2', sql]
 }
 
-function migrationV8_3 (): [string, string] {
+function migrationV8_3 (): [TEXT, TEXT] {
   const sql = `
       CREATE INDEX IF NOT EXISTS attachment_workspace_card_message_idx ON communication.attachment (workspace_id, card_id, message_id)
   `
   return ['add_attachment_indexes-v8_3', sql]
 }
 
-function migrationV9_1 (): [string, string] {
+function migrationV9_1 (): [TEXT, TEXT] {
   const sql = `
       CREATE TABLE IF NOT EXISTS ${Domain.Peer}
       (
@@ -526,7 +524,7 @@ function migrationV9_1 (): [string, string] {
   return ['init_peer_tables-v9_1', sql]
 }
 
-function migrationV10_1 (): [string, string] {
+function migrationV10_1 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE communication.message_created
           RENAME TO ${Domain.MessageIndex};
@@ -537,7 +535,7 @@ function migrationV10_1 (): [string, string] {
   return ['rename_tables-v10_1', sql]
 }
 
-function migrationV10_2 (): [string, string] {
+function migrationV10_2 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE ${Domain.MessageIndex}
           ADD COLUMN IF NOT EXISTS creator VARCHAR(255);
@@ -545,15 +543,15 @@ function migrationV10_2 (): [string, string] {
   return ['add_creator_to_message_index-v10_2', sql]
 }
 
-function migrationV10_3 (): [string, string] {
+function migrationV10_3 (): [TEXT, TEXT] {
   const sql = `
       UPDATE ${Domain.MessageIndex}
       SET creator = '';
   `
-  return ['set_creator_to_empty-string-v10_3', sql]
+  return ['set_creator_to_empty-TEXT-v10_3', sql]
 }
 
-function migrationV10_4 (): [string, string] {
+function migrationV10_4 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE ${Domain.MessageIndex}
           ALTER COLUMN creator SET NOT NULL;
@@ -561,7 +559,7 @@ function migrationV10_4 (): [string, string] {
   return ['make_creator_not_null-v10_4', sql]
 }
 
-// function migrationV10_5 (): [string, string] {
+// function migrationV10_5 (): [TEXT, TEXT] {
 //   const sql = `
 //       ALTER TABLE ${Domain.ThreadIndex}
 //           DROP COLUMN IF EXISTS replies_count;
@@ -571,7 +569,7 @@ function migrationV10_4 (): [string, string] {
 //   return ['drop_thread_index_columns-v10_5', sql]
 // }
 
-function migrationV10_6 (): [string, string] {
+function migrationV10_6 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE ${Domain.MessageIndex}
           ADD COLUMN IF NOT EXISTS blob_id UUID;
@@ -579,7 +577,7 @@ function migrationV10_6 (): [string, string] {
   return ['add_blob_id-v10_6', sql]
 }
 
-function migrationV10_7 (): [string, string] {
+function migrationV10_7 (): [TEXT, TEXT] {
   const sql = `
       UPDATE ${Domain.MessageIndex}
       SET blob_id = '00000000-0000-0000-0000-000000000000';
@@ -587,7 +585,7 @@ function migrationV10_7 (): [string, string] {
   return ['set_blob_id-v10_7', sql]
 }
 
-function migrationV10_8 (): [string, string] {
+function migrationV10_8 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE ${Domain.MessageIndex}
           ALTER COLUMN blob_id SET NOT NULL;
@@ -595,7 +593,7 @@ function migrationV10_8 (): [string, string] {
   return ['make_column_blob_id_not_null-v10_8', sql]
 }
 
-function migrationV10_9 (): [string, string] {
+function migrationV10_9 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE ${Domain.Notification}
           DROP COLUMN IF EXISTS message_created;
@@ -603,7 +601,7 @@ function migrationV10_9 (): [string, string] {
   return ['notification_drop_message_created-v10_9', sql]
 }
 
-function migrationV10_10 (): [string, string] {
+function migrationV10_10 (): [TEXT, TEXT] {
   const sql = `
       UPDATE ${Domain.Notification}
       SET blob_id = '00000000-0000-0000-0000-000000000000'
@@ -612,7 +610,7 @@ function migrationV10_10 (): [string, string] {
   return ['set_blob_id-v10_10', sql]
 }
 
-function migrationV10_11 (): [string, string] {
+function migrationV10_11 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE ${Domain.Notification}
           ALTER COLUMN blob_id SET NOT NULL;
@@ -620,7 +618,7 @@ function migrationV10_11 (): [string, string] {
   return ['make_column_blob_id_not_null-v10_11', sql]
 }
 
-function migrationV10_12 (): [string, string] {
+function migrationV10_12 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE ${Domain.Notification}
     ADD COLUMN IF NOT EXISTS creator VARCHAR(255);
@@ -628,15 +626,15 @@ function migrationV10_12 (): [string, string] {
   return ['make_column_creator_not_null-v10_12', sql]
 }
 
-function migrationV10_13 (): [string, string] {
+function migrationV10_13 (): [TEXT, TEXT] {
   const sql = `
       UPDATE ${Domain.Notification}
       SET creator = '';
   `
-  return ['set_creator_to_empty-string-v10_13', sql]
+  return ['set_creator_to_empty-TEXT-v10_13', sql]
 }
 
-function migrationV10_14 (): [string, string] {
+function migrationV10_14 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE ${Domain.Notification}
           ALTER COLUMN creator SET NOT NULL;
@@ -644,14 +642,14 @@ function migrationV10_14 (): [string, string] {
   return ['make_column_creator_not_null-v10_14', sql]
 }
 
-function migrationV10_15 (): [string, string] {
+function migrationV10_15 (): [TEXT, TEXT] {
   const sql = `
       DROP INDEX IF EXISTS communication.thread_unique_constraint CASCADE;
   `
   return ['drop_thread_unique_constraint-v10_15', sql]
 }
 
-function migrationV10_16 (): [string, string] {
+function migrationV10_16 (): [TEXT, TEXT] {
   const sql = `
       ALTER TABLE ${Domain.ThreadIndex}
           ADD COLUMN IF NOT EXISTS replies_count INT;
@@ -660,3 +658,4 @@ function migrationV10_16 (): [string, string] {
   `
   return ['add_thread_index_columns-v10_16', sql]
 }
+

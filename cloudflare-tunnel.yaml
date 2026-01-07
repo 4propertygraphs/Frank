@@ -1,0 +1,40 @@
+# Cloudflare Tunnel Configuration for Frank Platform
+#
+# Setup Instructions:
+# 1. Install cloudflared: https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/installation/
+# 2. Login: cloudflared tunnel login
+# 3. Create tunnel: cloudflared tunnel create frank
+# 4. Update this file with your tunnel ID
+# 5. Run: cloudflared tunnel --config cloudflare-tunnel.yaml run frank
+
+tunnel: 5aba9b38-097d-48da-a3a0-084a05b2190d
+credentials-file: C:\Users\Office\.cloudflared\5aba9b38-097d-48da-a3a0-084a05b2190d.json
+
+# Ingress rules for 4projectss.com
+ingress:
+  # Frontend application
+  - hostname: frank.4projectss.com
+    service: http://localhost:8087
+    originRequest:
+      noTLSVerify: true
+      connectTimeout: 30s
+      
+  # Account service
+  - hostname: account.4projectss.com
+    service: http://localhost:3000
+    originRequest:
+      noTLSVerify: true
+      
+  # Collaborator service (document editing)
+  - hostname: collab.4projectss.com
+    service: http://localhost:3078
+    originRequest:
+      noTLSVerify: true
+      
+  # Catch-all rule (required)
+  - service: http_status:404
+
+# NOTES:
+# - WebSocket connections might have issues through Cloudflare Tunnel
+# - If WebSocket doesn't work, use Ngrok for ws.YOUR_DOMAIN.com instead
+# - Free Cloudflare plan has 100k requests/day limit

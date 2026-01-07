@@ -305,6 +305,8 @@ services:
       - PULSE_URL=ws://huly.local:8099/ws
       - DATALAKE_URL=http://huly.local:4030
       - HULYLAKE_URL=http://huly.local:8096
+      - LOVE_ENDPOINT=${LOVE_ENDPOINT}
+      - LIVEKIT_WS=${LIVEKIT_WS}
     restart: unless-stopped
   transactor_cockroach:
     image: hardcoreeng/transactor
@@ -688,6 +690,43 @@ services:
       - SPAN_STORAGE_TYPE=badger
       - BADGER_DIRECTORY_VALUE=/badger/data
       - BADGER_DIRECTORY_KEY=/badger/key
+    restart: unless-stopped
+  # LiveKit - Video Conferencing Server
+  livekit:
+    image: livekit/livekit-server:latest
+    command: --config /etc/livekit.yaml
+    extra_hosts:
+      - 'huly.local:host-gateway'
+    ports:
+      - 7880:7880 # HTTP/WebSocket
+      - 7881:7881 # TURN/UDP
+      - 7882:7882/udp # WebRTC/UDP
+      - 50000-50200:50000-50200/udp # WebRTC ICE
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml
+    restart: unless-stopped
+  # Love Service - LiveKit Token Generator
+  love:
+    image: hardcoreeng/love
+    extra_hosts:
+      - 'huly.local:host-gateway'
+    links:
+      - livekit
+      - account
+    ports:
+      - 8097:8097
+    environment:
+      - PORT=8097
+      - SECRET=secret
+      - SERVICE_ID=love-service
+      - ACCOUNTS_URL=http://huly.local:3000
+      - LIVEKIT_HOST=ws://livekit:7880
+      - LIVEKIT_API_KEY=devkey
+      - LIVEKIT_API_SECRET=verysecretkeythatisatleast32characterslong12345
+      - STORAGE_CONFIG=${STORAGE_CONFIG}
+      - STORAGE_PROVIDER_NAME=minio
+    depends_on:
+      - livekit
     restart: unless-stopped
 volumes:
   db:
