@@ -1,40 +1,64 @@
 # Cloudflare Tunnel Configuration for Frank Platform
-#
-# Setup Instructions:
-# 1. Install cloudflared: https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/installation/
-# 2. Login: cloudflared tunnel login
-# 3. Create tunnel: cloudflared tunnel create frank
-# 4. Update this file with your tunnel ID
-# 5. Run: cloudflared tunnel --config cloudflare-tunnel.yaml run frank
+# WebSocket Support Enabled
 
 tunnel: 5aba9b38-097d-48da-a3a0-084a05b2190d
 credentials-file: C:\Users\Office\.cloudflared\5aba9b38-097d-48da-a3a0-084a05b2190d.json
 
-# Ingress rules for 4projectss.com
+# Global settings for WebSocket support
+originRequest:
+  noTLSVerify: true
+  connectTimeout: 60s
+  keepAliveTimeout: 90s
+  keepAliveConnections: 100
+  httpHostHeader: auto
+  
 ingress:
-  # Frontend application
+  # Frontend - Main Application (HTTPS + WebSocket support)
   - hostname: frank.4projectss.com
     service: http://localhost:8087
     originRequest:
       noTLSVerify: true
-      connectTimeout: 30s
+      connectTimeout: 60s
       
-  # Account service
+  # Account Service
   - hostname: account.4projectss.com
     service: http://localhost:3000
     originRequest:
       noTLSVerify: true
       
-  # Collaborator service (document editing)
+  # Transactor - WebSocket Real-time Updates (port 3332)
+  - hostname: ws.4projectss.com
+    service: http://localhost:3332
+    originRequest:
+      noTLSVerify: true
+      connectTimeout: 90s
+      
+  # Collaborator - Document Editing WebSocket (port 3078)
   - hostname: collab.4projectss.com
     service: http://localhost:3078
     originRequest:
       noTLSVerify: true
+      connectTimeout: 90s
+      
+  # LiveKit - Video Meetings WebSocket (port 7880)
+  - hostname: livekit.4projectss.com
+    service: http://localhost:7880
+    originRequest:
+      noTLSVerify: true
+      connectTimeout: 90s
+      
+  # Love Service - LiveKit Token Generator (port 8097)
+  - hostname: love.4projectss.com
+    service: http://localhost:8097
+    originRequest:
+      noTLSVerify: true
+      
+  # Pulse - WebSocket Notifications (port 8099)
+  - hostname: pulse.4projectss.com
+    service: http://localhost:8099
+    originRequest:
+      noTLSVerify: true
+      connectTimeout: 90s
       
   # Catch-all rule (required)
   - service: http_status:404
-
-# NOTES:
-# - WebSocket connections might have issues through Cloudflare Tunnel
-# - If WebSocket doesn't work, use Ngrok for ws.YOUR_DOMAIN.com instead
-# - Free Cloudflare plan has 100k requests/day limit

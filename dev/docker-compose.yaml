@@ -305,8 +305,8 @@ services:
       - PULSE_URL=ws://huly.local:8099/ws
       - DATALAKE_URL=http://huly.local:4030
       - HULYLAKE_URL=http://huly.local:8096
-      - LOVE_ENDPOINT=${LOVE_ENDPOINT}
-      - LIVEKIT_WS=${LIVEKIT_WS}
+      - LOVE_ENDPOINT=https://love.4projectss.com
+      - LIVEKIT_WS=wss://livekit.4projectss.com
     restart: unless-stopped
   transactor_cockroach:
     image: hardcoreeng/transactor
